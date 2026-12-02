@@ -13,10 +13,7 @@ const rules = [
   { label: "Une minuscule", test: (p: string) => /[a-z]/.test(p) },
   { label: "Une majuscule", test: (p: string) => /[A-Z]/.test(p) },
   { label: "Un chiffre", test: (p: string) => /\d/.test(p) },
-  {
-    label: "Un caractère spécial",
-    test: (p: string) => /[^A-Za-z0-9]/.test(p),
-  },
+  { label: "Un caractère spécial", test: (p: string) => /[^A-Za-z0-9]/.test(p) },
 ];
 
 export default function Login() {
@@ -36,11 +33,7 @@ export default function Login() {
     const res = login(email, password);
     setLoading(false);
     if (!res.ok) {
-      toast({
-        title: "Échec de connexion",
-        description: res.error,
-        variant: "destructive",
-      });
+      toast({ title: "Échec de connexion", description: res.error, variant: "destructive" });
       return;
     }
     toast({ title: "Bienvenue 👋", description: "Connexion réussie" });
@@ -54,10 +47,8 @@ export default function Login() {
           <div className="size-14 rounded-2xl bg-gradient-primary flex items-center justify-center shadow-glow mb-4">
             <Wallet className="size-7 text-primary-foreground" />
           </div>
-          <h1 className="font-display font-bold text-3xl">Ustawi</h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Connectez-vous pour continuer
-          </p>
+          <h1 className="font-display font-bold text-3xl">Kassa</h1>
+          <p className="text-sm text-muted-foreground mt-1">Connectez-vous pour continuer</p>
         </div>
 
         <form
@@ -96,11 +87,7 @@ export default function Login() {
                 className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-1"
                 aria-label={show ? "Masquer" : "Afficher"}
               >
-                {show ? (
-                  <EyeOff className="size-4" />
-                ) : (
-                  <Eye className="size-4" />
-                )}
+                {show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
               </button>
             </div>
 
@@ -113,14 +100,10 @@ export default function Login() {
                       key={r.label}
                       className={cn(
                         "flex items-center gap-1.5 text-xs",
-                        ok ? "text-success" : "text-muted-foreground",
+                        ok ? "text-success" : "text-muted-foreground"
                       )}
                     >
-                      {ok ? (
-                        <Check className="size-3" />
-                      ) : (
-                        <X className="size-3" />
-                      )}
+                      {ok ? <Check className="size-3" /> : <X className="size-3" />}
                       {r.label}
                     </li>
                   );
@@ -134,15 +117,9 @@ export default function Login() {
           </Button>
 
           <div className="text-xs text-muted-foreground bg-muted/50 rounded-lg p-3 border border-border/60">
-            <p className="font-medium text-foreground mb-1">
-              Identifiants par défaut
-            </p>
-            <p>
-              Email : <span className="font-mono">admin</span>
-            </p>
-            <p>
-              Mot de passe : <span className="font-mono">admin123</span>
-            </p>
+            <p className="font-medium text-foreground mb-1">Identifiants par défaut</p>
+            <p>Email : <span className="font-mono">admin</span></p>
+            <p>Mot de passe : <span className="font-mono">admin123</span></p>
           </div>
         </form>
       </div>

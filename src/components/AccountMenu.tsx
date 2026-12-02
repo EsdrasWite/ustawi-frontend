@@ -1,3 +1,4 @@
+import { useCan, useAccess } from "@/lib/access";
 import { useNavigate } from "react-router-dom";
 import { LogOut, Settings, SlidersHorizontal, User } from "lucide-react";
 import { useStore } from "@/lib/store";
@@ -7,9 +8,13 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 export function AccountMenu({ collapsed = false, placement = "top", onNavigate }: { collapsed?: boolean; placement?: "top" | "bottom"; onNavigate?: () => void }) {
-  const profile = useStore((s) => s.profile);
+  const adminProfile = useStore((s) => s.profile);
+  const invited = useAccess((s) => s.currentEmail ? s.users.find((u) => u.email === s.currentEmail) : undefined);
+  // Invited accounts see their own identity and cannot edit the administrator profile.
+  const profile = invited ? { name: invited.name, email: invited.email, role: invited.role, avatarUrl: undefined as string | undefined } : adminProfile;
   const logout = useStore((s) => s.logout);
   const navigate = useNavigate();
+  const canSettings = useCan("settings");
   const initials = profile.name.split(" ").filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("") || "?";
   const go = (path: string) => { navigate(path); onNavigate?.(); };
 
@@ -27,8 +32,8 @@ export function AccountMenu({ collapsed = false, placement = "top", onNavigate }
       <DropdownMenuContent side={placement} align={placement === "bottom" ? "end" : "start"} sideOffset={12} className="w-72 max-w-[calc(100vw-2rem)] rounded-lg border-border bg-popover p-1 shadow-md-soft">
         <DropdownMenuLabel className="px-3 py-3"><span className="block truncate text-base">{profile.name}</span><span className="block truncate mt-1 font-normal text-muted-foreground">{profile.email}</span></DropdownMenuLabel>
         <DropdownMenuSeparator className="bg-border" />
-        <DropdownMenuItem onSelect={() => go("/profil")} className="gap-3 px-3 py-3 cursor-pointer focus:bg-muted focus:text-foreground"><User className="size-4" />Profil</DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => go("/parametres")} className="gap-3 px-3 py-3 cursor-pointer focus:bg-muted focus:text-foreground"><Settings className="size-4" />Paramètres</DropdownMenuItem>
+        {<DropdownMenuItem onSelect={() => go("/profil")} className="gap-3 px-3 py-3 cursor-pointer focus:bg-muted focus:text-foreground"><User className="size-4" />Profil</DropdownMenuItem>}
+        {canSettings && <DropdownMenuItem onSelect={() => go("/parametres")} className="gap-3 px-3 py-3 cursor-pointer focus:bg-muted focus:text-foreground"><Settings className="size-4" />Paramètres</DropdownMenuItem>}
         <DropdownMenuSeparator className="bg-border" />
         <DropdownMenuItem onSelect={() => { logout(); go("/login"); }} className="gap-3 px-3 py-3 cursor-pointer text-destructive focus:bg-destructive/10 focus:text-destructive"><LogOut className="size-4" />Déconnexion</DropdownMenuItem>
       </DropdownMenuContent>

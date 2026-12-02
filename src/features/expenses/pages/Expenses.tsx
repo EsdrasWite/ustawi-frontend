@@ -1,5 +1,11 @@
+import { useCan } from "@/lib/access";
+import { formatDisplayDate } from "@/lib/display-prefs";
+import { useFinancials } from "@/lib/finance";
+import { FrenchDateInput } from "@/components/FrenchDateInput";
+import { ArchivedNotice } from "@/components/fiscal/ArchivedNotice";
+import { isActiveYearArchived } from "@/lib/fiscal-years";
 import { useMemo, useState } from "react";
-import { useStore, formatMoney, formatMonthLong } from "@/lib/store";
+import { useStore, useYearMembers, useYearExpenses, useActiveYear, formatMoney, formatMonthLong } from "@/lib/store";
 import { useAppSettings } from "@/lib/app-settings";
 import { PageHeader } from "@/components/PageHeader";
 import { MemberConfirmation } from "@/components/members/MemberDialogs";
@@ -20,9 +26,16 @@ const todayISO = () => new Date().toISOString().slice(0, 10);
 const ALL = "__all__";
 
 const Expenses = () => {
-  const expenses = useStore((s) => s.expenses);
-  const members = useStore((s) => s.members);
+  const expenses = useYearExpenses();
+  const members = useYearMembers();
   const addExpense = useStore((s) => s.addExpense);
+  const yearArchived = useStore(isActiveYearArchived);
+  const canEdit = useCan("expenses");
+  const canCancel = useCan("cancellations");
+  const archived = yearArchived || !canEdit;
+  const activeYear = useActiveYear();
+  const yearStart = activeYear?.start;
+  const yearEnd = activeYear?.end;
   const updateExpense = useStore((s) => s.updateExpense);
   const verifyPassword = useStore((s) => s.verifyPassword);
   const currency = useAppSettings((s) => s.currency);
@@ -45,6 +58,9 @@ const Expenses = () => {
   const limit = categories.find((c) => c.name === category)?.limit ?? 0;
   const value = parseFloat(amount);
   const overLimit = Boolean(category) && limit > 0 && value > limit;
+  const { balance } = useFinancials();
+  const available = Math.max(0, balance);
+  const overBalance = value > 0 && value > available;
 
   const months = useMemo(() => [...new Set(expenses.map((e) => e.date.slice(0, 7)))].sort().reverse(), [expenses]);
   const scopedExpenses = [...expenses]
@@ -66,6 +82,7 @@ const Expenses = () => {
     });
     const parsed = schema.safeParse({ category, date, description, amount: value });
     if (!parsed.success) return toast.error(parsed.error.errors[0].message);
+    if (overBalance) return toast.error(`Solde insuffisant : la trésorerie disponible (${formatMoney(available, currency)}) ne couvre pas cette dépense.`);
     if (overLimit) return toast.error(`Le montant dépasse le plafond de ${formatMoney(limit, currency)} pour « ${category} ».`);
     const member = members.find(m => m.id === memberId);
     const recipient = expenseRecipientSchema.safeParse(recipientKind === "internal"
@@ -81,11 +98,13 @@ const Expenses = () => {
         title="Dépenses"
         description={`Total affiché : ${formatMoney(total, currency)}`}
         action={
-          <Button onClick={() => { reset(); setOpen(true); }} className="gap-2 bg-gradient-primary hover:opacity-90">
+          canEdit ? <Button disabled={archived} onClick={() => { reset(); setOpen(true); }} className="gap-2 bg-gradient-primary hover:opacity-90">
             <Plus className="size-4" /> Nouvelle dépense
-          </Button>
+          </Button> : undefined
         }
       />
+
+      {yearArchived && <ArchivedNotice />}
 
       <div className="flex flex-wrap gap-2" role="group" aria-label="Filtres des destinataires">
         {([{ key: "all", label: "Toutes catégories" }, { key: "internal", label: "Interne" }, { key: "external", label: "Externes" }] as const).map(f => (
@@ -140,7 +159,7 @@ const Expenses = () => {
             <tbody>
               {filtered.map((e) => (
                 <tr key={e.id} className={`border-t border-border/60 hover:bg-muted/30 ${e.cancelled ? "opacity-50" : ""}`}>
-                  <td className="px-5 py-3 font-mono text-sm tabular text-muted-foreground">{new Date(e.date).toLocaleDateString("fr-FR")}</td>
+                  <td className="px-5 py-3 font-mono text-sm tabular text-muted-foreground">{formatDisplayDate(new Date(e.date))}</td>
                   <td className="px-5 py-3 text-sm">{e.category ?? "—"}</td>
                   <td className="px-5 py-3 text-sm">
                     {e.recipient ? <><span className="block">{e.recipient.name}</span><span className="text-xs text-muted-foreground">{e.recipient.kind === "internal" ? "Interne" : "Externe"}</span></> : "—"}
@@ -156,7 +175,7 @@ const Expenses = () => {
                         <Button size="icon" variant="ghost" aria-label="Actions"><MoreHorizontal className="size-4" /></Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
-                        <DropdownMenuItem disabled={e.cancelled} onSelect={() => setToCancel(e)} className="text-destructive focus:text-destructive">
+                        <DropdownMenuItem disabled={e.cancelled || yearArchived || !canCancel} onSelect={() => setToCancel(e)} className="text-destructive focus:text-destructive">
                           <XCircle className="size-4 mr-2" /> Annuler
                         </DropdownMenuItem>
                       </DropdownMenuContent>
@@ -211,7 +230,7 @@ const Expenses = () => {
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="exp-date">Date</Label>
-              <Input id="exp-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+              <FrenchDateInput id="exp-date" value={date} onChange={setDate} min={yearStart} max={yearEnd} />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="exp-desc">Description</Label>
@@ -219,7 +238,13 @@ const Expenses = () => {
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="exp-amount">Montant ({currency})</Label>
-              <Input id="exp-amount" type="number" inputMode="decimal" min={0} value={amount} onChange={(e) => setAmount(e.target.value)} aria-invalid={overLimit} />
+              <Input id="exp-amount" type="number" inputMode="decimal" min={0} value={amount} onChange={(e) => setAmount(e.target.value)} aria-invalid={overLimit || overBalance} />
+              <p className="text-xs text-muted-foreground">Solde disponible : {formatMoney(available, currency)}</p>
+              {overBalance && (
+                <p role="alert" className="flex items-center gap-2 text-sm text-destructive">
+                  <AlertTriangle className="size-4" /> Solde insuffisant pour couvrir cette dépense.
+                </p>
+              )}
               {category && <p className="text-xs text-muted-foreground">Plafond : {formatMoney(limit, currency)}</p>}
               {overLimit && (
                 <p role="alert" className="flex items-center gap-2 text-sm text-destructive">
@@ -230,7 +255,7 @@ const Expenses = () => {
           </div>
           <DialogFooter className="gap-2">
             <Button variant="outline" onClick={() => setOpen(false)}>Annuler</Button>
-            <Button onClick={submit} disabled={overLimit}>Valider</Button>
+            <Button onClick={submit} disabled={overLimit || overBalance}>Valider</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -241,7 +266,7 @@ const Expenses = () => {
           name={`${pending.recipient?.name} · ${pending.category} · ${pending.description} · ${formatMoney(pending.amount, currency)}`}
           verify={verifyPassword}
           onClose={() => setPending(null)}
-          onConfirm={() => { addExpense(pending); setPending(null); setOpen(false); reset(); toast.success("Dépense enregistrée."); }}
+          onConfirm={() => { if (pending.amount > available) { toast.error("Solde insuffisant."); setPending(null); return; } addExpense(pending); setPending(null); setOpen(false); reset(); toast.success("Dépense enregistrée."); }}
         />
       )}
 

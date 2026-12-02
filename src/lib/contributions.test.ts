@@ -1,6 +1,25 @@
 import { describe, expect, it } from "vitest";
-import { cellStatus, filterMatches, statusCounts } from "./contributions";
+import { cellStatus, filterMatches, statusCounts, memberContributionsForPeriod } from "./contributions";
 import { expectedAmountFor } from "./app-settings";
+
+describe("memberContributionsForPeriod", () => {
+  const members = [
+    { id: "a", name: "Alice", active: true, createdAt: "" },
+    { id: "b", name: "Bob", active: false, createdAt: "" },
+  ];
+  it("totalise uniquement la période choisie et les membres de l'exercice", () => {
+    expect(memberContributionsForPeriod(members, {
+      a: { "2026-01": 100, "2026-02": 25, "2026-03": 50, "2027-02": 900 },
+      outside: { "2026-02": 500 },
+    }, ["2026-02", "2026-03"])).toEqual([
+      { memberId: "a", name: "Alice", total: 75 },
+      { memberId: "b", name: "Bob", total: 0 },
+    ]);
+  });
+  it("utilise les montants nets et ne compte pas deux fois une période", () => {
+    expect(memberContributionsForPeriod(members, { a: { "2026-02": 30 } }, ["2026-02", "2026-02"])[0].total).toBe(30);
+  });
+});
 
 describe("cellStatus", () => {
   it("classe zéro/vide, partiel, payé et dépassement", () => {
@@ -45,5 +64,14 @@ describe("expectedAmountFor", () => {
   });
   it("retombe sur le montant courant avant tout historique", () => {
     expect(expectedAmountFor("2024-06", settings)).toBe(25000);
+  });
+});
+
+import { contribFiltersFor } from "./contributions";
+describe("contribFiltersFor", () => {
+  it("names filters after the configured frequency", () => {
+    expect(contribFiltersFor("Hebdomadaire")[2].label).toBe("Semaines payées");
+    expect(contribFiltersFor("Journalier")[3].label).toBe("Jours non payés");
+    expect(contribFiltersFor("Mensuel")[0].label).toBe("Tous les mois");
   });
 });

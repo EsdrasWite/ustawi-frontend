@@ -8,10 +8,15 @@ export type AmountChange = { amount: number; from: string }; // from: monthKey "
 type AppSettings = {
   currency: string;
   monthlyAmount: number;
+  frequency: "Mensuel" | "Hebdomadaire" | "Journalier";
   fyStart: string; // "YYYY-MM"
   fyEnd: string; // "YYYY-MM"
+  fyStartDate?: string; // "YYYY-MM-DD" from initial setup
+  fyEndDate?: string;
   history: AmountChange[]; // sorted by `from` descending
   expenseCategories: ExpenseCategory[];
+  /** Logo validé de l’association (data URL), utilisé dans les exports PDF. */
+  logo?: string;
   applySettings: (patch: Partial<Omit<AppSettings, "applySettings">>) => void;
 };
 
@@ -20,6 +25,7 @@ export type ExpenseCategory = { name: string; limit: number };
 export const useAppSettings = create<AppSettings>((set) => ({
   currency: "CDF",
   monthlyAmount: 25000,
+  frequency: "Mensuel",
   fyStart: "2026-01",
   fyEnd: "2026-12",
   history: [
@@ -49,3 +55,8 @@ export function expectedAmountFor(
   const entry = s.history.find((h) => h.from <= monthKey);
   return entry ? entry.amount : s.monthlyAmount;
 }
+
+export const lastDayOfMonth = (mk: string) => {
+  const [y, m] = mk.split("-").map(Number);
+  return `${mk}-${String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, "0")}`;
+};

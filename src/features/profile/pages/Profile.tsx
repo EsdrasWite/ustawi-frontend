@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { useStore } from "@/lib/store";
+import { useAccess } from "@/lib/access";
+import { isStrongPassword } from "@/components/settings/settings-model";
 import { PageHeader } from "@/components/PageHeader";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -20,11 +22,18 @@ const Profile = () => {
   }, [hash]);
   const profile = useStore((s) => s.profile);
   const updateProfile = useStore((s) => s.updateProfile);
-  const changePassword = useStore((s) => s.changePassword);
+  const adminChangePassword = useStore((s) => s.changePassword);
+  const invited = useAccess((s) => s.currentEmail ? s.users.find((u) => u.email === s.currentEmail) : undefined);
+  const changeOwnPassword = useAccess((s) => s.changeOwnPassword);
+  const changePassword = (c: string, n: string) => {
+    if (!invited) return adminChangePassword(c, n);
+    if (!isStrongPassword(n)) return { ok: false, error: "Au moins 6 caractères avec majuscule, minuscule, chiffre et caractère spécial (ex. Congo@243)." };
+    return changeOwnPassword(c, n);
+  };
 
-  const [name, setName] = useState(profile.name);
-  const [email, setEmail] = useState(profile.email);
-  const [role, setRole] = useState(profile.role);
+  const [name, setName] = useState(invited?.name ?? profile.name);
+  const [email, setEmail] = useState(invited?.email ?? profile.email);
+  const [role, setRole] = useState(invited?.role ?? profile.role);
   const [avatarUrl, setAvatarUrl] = useState(profile.avatarUrl || "");
 
   const [current, setCurrent] = useState("");
@@ -33,6 +42,7 @@ const Profile = () => {
 
   const handleSaveProfile = (e: React.FormEvent) => {
     e.preventDefault();
+    if (invited) return;
     updateProfile({ name: name.trim(), email: email.trim(), role: role.trim(), avatarUrl: avatarUrl.trim() });
     toast({ title: "Profil mis à jour", description: "Vos informations ont été enregistrées." });
   };
@@ -83,21 +93,22 @@ const Profile = () => {
               <form onSubmit={handleSaveProfile} className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2 sm:col-span-2">
                   <Label htmlFor="avatar">URL de l'avatar</Label>
-                  <Input id="avatar" placeholder="https://..." value={avatarUrl} onChange={(e) => setAvatarUrl(e.target.value)} />
+                  <Input disabled={!!invited} id="avatar" placeholder="https://..." value={avatarUrl} onChange={(e) => setAvatarUrl(e.target.value)} />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="name">Nom complet</Label>
-                  <Input id="name" value={name} onChange={(e) => setName(e.target.value)} />
+                  <Input disabled={!!invited} id="name" value={name} onChange={(e) => setName(e.target.value)} />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="role">Rôle</Label>
-                  <Input id="role" value={role} onChange={(e) => setRole(e.target.value)} />
+                  <Input id="role" value={role} readOnly disabled title="Le rôle est attribué par un administrateur" onChange={(e) => setRole(e.target.value)} />
                 </div>
                 <div className="space-y-2 sm:col-span-2">
                   <Label htmlFor="email">Email</Label>
-                  <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+                  <Input disabled={!!invited} id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
                 </div>
-                <div className="sm:col-span-2 flex justify-end">
+                {invited && <p className="sm:col-span-2 text-xs text-muted-foreground">Vos informations et votre rôle sont gérés par un administrateur.</p>}
+                <div className={invited ? "hidden" : "sm:col-span-2 flex justify-end"}>
                   <Button type="submit" className="gap-2"><Save className="size-4" /> Enregistrer</Button>
                 </div>
               </form>

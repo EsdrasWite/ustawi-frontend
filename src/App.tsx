@@ -5,19 +5,18 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { AppLayout } from "@/components/AppLayout";
-import { ProtectedRoute } from "@/components/ProtectedRoute";
-import Dashboard from "./pages/Dashboard";
-import Members from "./pages/Members";
-import Contributions from "./pages/Contributions";
-import Expenses from "./pages/Expenses";
-import Synthesis from "./pages/Synthesis";
-import Ranking from "./pages/Ranking";
-import Profile from "./pages/Profile";
-import Settings from "./pages/Settings";
-import Login from "./pages/Login";
-import NotFound from "./pages/NotFound";
-
-const queryClient = new QueryClient();
+import { ProtectedRoute, RequireAccess } from "@/components/ProtectedRoute";
+import NotFound from "./features/NotFound";
+import { queryClient } from "./services/queryClient";
+import Contributions from "./features/contributions/pages/Contributions";
+import Dashboard from "./features/dashboard/pages/Dashboard";
+import Expenses from "./features/expenses/pages/Expenses";
+import Login from "./features/login/pages/Login";
+import Ranking from "./features/ranking/pages/Ranking";
+import Members from "./features/members/pages/Members";
+import Synthesis from "./features/synthesis/pages/Synthesis";
+import Settings from "./features/settings/pages/Settings";
+import Profile from "./features/profile/pages/Profile";
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
@@ -34,14 +33,63 @@ const App = () => (
                 <ProtectedRoute>
                   <AppLayout>
                     <Routes>
-                      <Route path="/" element={<Dashboard />} />
-                      <Route path="/membres" element={<Members />} />
-                      <Route path="/contributions" element={<Contributions />} />
-                      <Route path="/depenses" element={<Expenses />} />
-                      <Route path="/synthese" element={<Synthesis />} />
-                      <Route path="/classement" element={<Ranking />} />
+                      <Route
+                        path="/"
+                        element={
+                          <RequireAccess path="/">
+                            <Dashboard />
+                          </RequireAccess>
+                        }
+                      />
+                      <Route
+                        path="/membres"
+                        element={
+                          <RequireAccess path="/membres">
+                            <Members />
+                          </RequireAccess>
+                        }
+                      />
+                      <Route
+                        path="/contributions"
+                        element={
+                          <RequireAccess path="/contributions">
+                            <Contributions />
+                          </RequireAccess>
+                        }
+                      />
+                      <Route
+                        path="/depenses"
+                        element={
+                          <RequireAccess path="/depenses">
+                            <Expenses />
+                          </RequireAccess>
+                        }
+                      />
+                      <Route
+                        path="/synthese"
+                        element={
+                          <RequireAccess path="/synthese">
+                            <Synthesis />
+                          </RequireAccess>
+                        }
+                      />
+                      <Route
+                        path="/classement"
+                        element={
+                          <RequireAccess path="/classement">
+                            <Ranking />
+                          </RequireAccess>
+                        }
+                      />
                       <Route path="/profil" element={<Profile />} />
-                      <Route path="/parametres" element={<Settings />} />
+                      <Route
+                        path="/parametres"
+                        element={
+                          <RequireAccess path="/parametres">
+                            <Settings />
+                          </RequireAccess>
+                        }
+                      />
                       <Route path="*" element={<NotFound />} />
                     </Routes>
                   </AppLayout>

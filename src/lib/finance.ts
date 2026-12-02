@@ -1,22 +1,40 @@
-import { useStore, generateMonthRange, MONTH_RANGE_START, dateToMonthKey } from "./store";
+import { useMemo } from "react";
+import { useStore, useYearMembers, useYearExpenses, MONTH_RANGE_START, lastDayOfMonthKey } from "./store";
+import { useAppSettings, lastDayOfMonth } from "./app-settings";
+import { generatePeriods, periodKeyForDate, Period } from "./periods";
+import { unpaidMemberRows } from "./unpaid-members";
+
+/** Periods of the configured financial year, following the contribution frequency. */
+export function usePeriods(): Period[] {
+  const { frequency, fyStart, fyEnd, fyStartDate, fyEndDate } = useAppSettings();
+  const status = useStore((s) => s.setupStatus);
+  const legacyEnd = useStore((s) => s.monthRangeEnd) || "2026-12";
+  return useMemo(() => {
+    if (status !== "configured") return generatePeriods("Mensuel", `${MONTH_RANGE_START}-01`, lastDayOfMonthKey(legacyEnd));
+    return generatePeriods(frequency, fyStartDate ?? `${fyStart}-01`, fyEndDate ?? lastDayOfMonth(fyEnd));
+  }, [status, legacyEnd, frequency, fyStart, fyEnd, fyStartDate, fyEndDate]);
+}
 
 export function useMonths() {
-  const end = useStore((s) => s.monthRangeEnd) || "2026-12";
-  return generateMonthRange(MONTH_RANGE_START, end);
+  return usePeriods().map((p) => p.key);
 }
 
 export function useFinancials() {
-  const members = useStore((s) => s.members);
+  const members = useYearMembers();
   const contributions = useStore((s) => s.contributions);
-  const allExpenses = useStore((s) => s.expenses);
+  const allExpenses = useYearExpenses();
   const expenses = allExpenses.filter((e) => !e.cancelled);
-  const months = useMonths();
+  const periods = usePeriods();
+  const months = periods.map((p) => p.key);
+  const setupStatus = useStore((s) => s.setupStatus);
+  const openingRaw = useStore((s) => s.setupConfig?.financial.opening);
+  const opening = setupStatus === "configured" ? Number(openingRaw) || 0 : 0;
 
-  // Total per member
+  // Total per member, restricted to the active year's periods
   const totalByMember: Record<string, number> = {};
   members.forEach((m) => {
     const ctx = contributions[m.id] || {};
-    totalByMember[m.id] = Object.values(ctx).reduce((a, b) => a + (b || 0), 0);
+    totalByMember[m.id] = months.reduce((a, mk) => a + (ctx[mk] || 0), 0);
   });
 
   // Total per month (contributions)
@@ -33,30 +51,31 @@ export function useFinancials() {
   const expenseByMonth: Record<string, number> = {};
   months.forEach((mk) => (expenseByMonth[mk] = 0));
   expenses.forEach((e) => {
-    const mk = dateToMonthKey(e.date);
-    if (expenseByMonth[mk] !== undefined) expenseByMonth[mk] += e.amount;
-    else expenseByMonth[mk] = (expenseByMonth[mk] || 0) + e.amount;
+    const mk = periodKeyForDate(periods, e.date);
+    if (mk) expenseByMonth[mk] += e.amount;
   });
 
   const totalContrib = Object.values(totalByMember).reduce((a, b) => a + b, 0);
   const totalExpenses = expenses.reduce((a, b) => a + b.amount, 0);
-  const balance = totalContrib - totalExpenses;
+  const balance = opening + totalContrib - totalExpenses;
 
   // Cumulative synthesis
   let cumContrib = 0;
   let cumExp = 0;
-  const synthesis = months.map((mk) => {
+  const synthesis = periods.map(({ key: mk, short, long }) => {
     const c = contribByMonth[mk] || 0;
     const e = expenseByMonth[mk] || 0;
     cumContrib += c;
     cumExp += e;
     return {
       monthKey: mk,
+      short,
+      long,
       contrib: c,
       cumContrib,
       expense: e,
       cumExpense: cumExp,
-      balance: cumContrib - cumExp,
+      balance: opening + cumContrib - cumExp,
     };
   });
 
@@ -82,6 +101,7 @@ export function useFinancials() {
     totalContrib,
     totalExpenses,
     balance,
+    opening,
     synthesis,
     ranking,
   };
@@ -93,20 +113,25 @@ export function useCurrentMonthKey(): string {
 }
 
 export function useAlerts() {
-  const members = useStore((s) => s.members);
+  const members = useYearMembers();
   const contributions = useStore((s) => s.contributions);
-  const months = useMonths();
+  const periods = usePeriods();
+  const months = periods.map((p) => p.key);
   const fin = useFinancials();
-  const currentMonth = useCurrentMonthKey();
+  const today = new Date().toISOString().slice(0, 10);
+  const currentMonth = periodKeyForDate(periods, today) ?? "";
 
   // Use the closest month in the range if current isn't included
   const referenceMonth = months.includes(currentMonth)
     ? currentMonth
     : months[months.length - 1];
 
-  const unpaidThisMonth = members.filter(
-    (m) => m.active && !(contributions[m.id]?.[referenceMonth] > 0)
-  );
+  // Périodes déjà échues : le retard cumulé ne doit pas compter les échéances futures.
+  const elapsedKeys = months.filter((k) => k <= referenceMonth);
+  const unpaidRows = unpaidMemberRows(members, contributions, elapsedKeys, referenceMonth);
+  const unpaidThisMonth = unpaidRows
+    .map((r) => members.find((m) => m.id === r.id))
+    .filter((m): m is NonNullable<typeof m> => Boolean(m));
 
   const expensesOverContrib = fin.totalExpenses > fin.totalContrib;
 
@@ -119,5 +144,6 @@ export function useAlerts() {
     return paidCount < activeMembers.length && paidCount > 0;
   });
 
-  return { unpaidThisMonth, expensesOverContrib, incompleteMonths, referenceMonth };
+  const referenceLabel = periods.find((p) => p.key === referenceMonth)?.long ?? "";
+  return { unpaidThisMonth, unpaidRows, expensesOverContrib, incompleteMonths, referenceMonth, referenceLabel };
 }

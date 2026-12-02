@@ -20,6 +20,7 @@ export type Member = {
   surname?: string; postname?: string; firstName?: string;
   gender?: MemberDraft["gender"]; phone?: string; email?: string;
   function?: MemberDraft["function"]; status?: MemberStatus;
+  fiscalYearIds?: string[];
 };
 export const emptyMember: MemberDraft = { surname: "", postname: "", firstName: "", gender: "Masculin", phone: "", email: "", function: "Aucune" };
 export function getMemberStatus(member: Member): MemberStatus {

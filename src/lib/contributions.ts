@@ -4,12 +4,41 @@ import { Contributions } from "./store";
 export type CellStatus = "empty" | "partial" | "paid" | "over";
 export type ContribFilter = "all" | "partial" | "paid" | "empty";
 
+/** Totaux nets par membre, limités aux périodes sélectionnées de l'exercice. */
+export function memberContributionsForPeriod(members: Member[], contributions: Contributions, keys: string[]) {
+  const selectedKeys = [...new Set(keys)];
+  return [...members]
+    .sort((a, b) => a.name.localeCompare(b.name, "fr", { sensitivity: "base" }))
+    .map((member) => ({
+      memberId: member.id,
+      name: member.name,
+      total: selectedKeys.reduce((sum, key) => sum + (contributions[member.id]?.[key] ?? 0), 0),
+    }));
+}
+
 export const contribFilters: { key: ContribFilter; label: string }[] = [
   { key: "all", label: "Tous les mois" },
   { key: "partial", label: "Mois avancés" },
   { key: "paid", label: "Mois payés" },
   { key: "empty", label: "Mois non payés" },
 ];
+
+/** Filter labels matching the configured contribution frequency. */
+export function contribFiltersFor(frequency: "Mensuel" | "Hebdomadaire" | "Journalier"): { key: ContribFilter; label: string }[] {
+  if (frequency === "Hebdomadaire") return [
+    { key: "all", label: "Toutes les semaines" },
+    { key: "partial", label: "Semaines avancées" },
+    { key: "paid", label: "Semaines payées" },
+    { key: "empty", label: "Semaines non payées" },
+  ];
+  if (frequency === "Journalier") return [
+    { key: "all", label: "Tous les jours" },
+    { key: "partial", label: "Jours avancés" },
+    { key: "paid", label: "Jours payés" },
+    { key: "empty", label: "Jours non payés" },
+  ];
+  return contribFilters;
+}
 
 /** Statut d'une cellule membre/mois comparée au tarif attendu. */
 export function cellStatus(amount: number, expected: number): CellStatus {

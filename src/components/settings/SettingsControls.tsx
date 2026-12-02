@@ -4,13 +4,13 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
-export function Field({ label, value, onChange, type = "text", hint, required = false }: { label: string; value: string; onChange: (value: string) => void; type?: string; hint?: string; required?: boolean }) {
+export function Field({ label, value, onChange, type = "text", hint, required = false, disabled = false }: { label: string; value: string; onChange: (value: string) => void; type?: string; hint?: string; required?: boolean; disabled?: boolean }) {
   const id = `settings-${label.replace(/\s/g, "-")}`;
-  return <div className="space-y-2 min-w-0"><Label htmlFor={id}>{label}</Label><Input id={id} value={value} onChange={(e) => onChange(e.target.value)} type={type} required={required} min={type === "number" ? 0 : undefined} className="bg-background" />{hint && <p className="text-xs text-muted-foreground">{hint}</p>}</div>;
+  return <div className="space-y-2 min-w-0"><Label htmlFor={id}>{label}</Label><Input id={id} value={value} onChange={(e) => onChange(e.target.value)} type={type} required={required} disabled={disabled} min={type === "number" ? 0 : undefined} className="bg-background" />{hint && <p className="text-xs text-muted-foreground">{hint}</p>}</div>;
 }
-export function Choice({ label, value, options, onChange }: { label: string; value: string; options: readonly string[]; onChange: (value: string) => void }) {
+export function Choice({ label, value, options, onChange, disabled = false, hideLabel = false }: { label: string; value: string; options: readonly string[]; onChange: (value: string) => void; disabled?: boolean; hideLabel?: boolean }) {
   const id = `settings-${label.replace(/\s/g, "-")}`;
-  return <div className="space-y-2 min-w-0"><Label htmlFor={id}>{label}</Label><Select value={value} onValueChange={onChange}><SelectTrigger id={id}><SelectValue /></SelectTrigger><SelectContent>{options.map((option) => <SelectItem key={option} value={option}>{option}</SelectItem>)}</SelectContent></Select></div>;
+  return <div className="space-y-2 min-w-0"><Label htmlFor={id} className={hideLabel ? "sr-only" : undefined}>{label}</Label><Select value={value} onValueChange={onChange} disabled={disabled}><SelectTrigger id={id}><SelectValue /></SelectTrigger><SelectContent>{options.map((option) => <SelectItem key={option} value={option}>{option}</SelectItem>)}</SelectContent></Select></div>;
 }
 export function ToggleRow({ label, description, checked, onChange }: { label: string; description?: string; checked: boolean; onChange: (value: boolean) => void }) {
   return <div className="flex items-center justify-between gap-6 py-4 border-b border-border/60 last:border-0"><div className="min-w-0"><p className="text-sm font-medium">{label}</p>{description && <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{description}</p>}</div><Switch aria-label={label} checked={checked} onCheckedChange={onChange} /></div>;

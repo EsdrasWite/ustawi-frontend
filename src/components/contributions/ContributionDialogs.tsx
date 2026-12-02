@@ -5,14 +5,18 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Member } from "@/lib/members";
-import { formatMoney, formatMonthLong, formatMonthShort } from "@/lib/store";
+import { formatMoney } from "@/lib/store";
+
+export type PeriodLabels = { short: (k: string) => string; long: (k: string) => string; concerned: string; many: string };
 import { cn } from "@/lib/utils";
 
 export type NewContribution = { memberId: string; months: string[]; amountPerMonth: number };
 
 export function NewContributionDialog({
-  members, months, expectedFor, currency, yearLabel, onClose, onSubmit,
+  members, months, labels, expectedFor, currency, yearLabel, onClose, onSubmit, paidFor,
 }: {
+  paidFor: (memberId: string, key: string) => number;
+  labels: PeriodLabels;
   members: Member[];
   months: string[];
   expectedFor: (monthKey: string) => number;
@@ -66,7 +70,7 @@ export function NewContributionDialog({
                 <button
                   type="button"
                   key={m.id}
-                  onClick={() => setMemberId(m.id)}
+                  onClick={() => { setMemberId(m.id); setSelected([]); }}
                   className={cn(
                     "w-full flex items-center justify-between px-3 py-2 text-sm text-left transition-colors",
                     memberId === m.id ? "bg-primary/10 text-primary font-medium" : "hover:bg-muted/50"
@@ -80,17 +84,22 @@ export function NewContributionDialog({
           </div>
 
           <div className="space-y-2">
-            <Label>Mois concernés<span className="text-destructive"> *</span> <span className="text-xs text-muted-foreground font-normal">(plusieurs mois possibles)</span></Label>
+            <Label>{labels.concerned}<span className="text-destructive"> *</span> <span className="text-xs text-muted-foreground font-normal">(plusieurs {labels.many} possibles)</span></Label>
+            {!memberId && <p className="text-xs text-muted-foreground">Sélectionnez d'abord un membre.</p>}
+            {memberId && months.every((mk) => (paidFor(memberId, mk) || 0) > 0) && (
+              <p className="text-xs text-muted-foreground">Toutes les {labels.many} sont déjà réglées pour ce membre.</p>
+            )}
             <div className="flex flex-wrap gap-2">
-              {months.map((mk) => {
+              {(memberId ? months.filter((mk) => !(paidFor(memberId, mk) > 0)) : months).map((mk) => {
                 const active = selected.includes(mk);
                 return (
                   <button
                     type="button"
                     key={mk}
                     onClick={() => toggleMonth(mk)}
+                    disabled={!memberId}
                     aria-pressed={active}
-                    className={cn(
+                    className={cn("disabled:opacity-40 disabled:cursor-not-allowed disabled:pointer-events-none",
                       "px-3 py-1.5 rounded-full text-xs font-medium border transition-all",
                       active
                         ? "bg-primary text-primary-foreground border-primary shadow-sm"
@@ -98,7 +107,7 @@ export function NewContributionDialog({
                     )}
                   >
                     {active && <Check className="size-3 inline mr-1 -mt-0.5" />}
-                    {formatMonthShort(mk)}
+                    {labels.short(mk)}
                   </button>
                 );
               })}
@@ -109,7 +118,7 @@ export function NewContributionDialog({
             <div className="rounded-lg border border-border bg-muted/30 divide-y divide-border/60 text-sm">
               {selected.map((mk) => (
                 <div key={mk} className="flex justify-between px-3 py-2">
-                  <span className="text-muted-foreground">{formatMonthLong(mk)}</span>
+                  <span className="text-muted-foreground">{labels.long(mk)}</span>
                   <span className="font-mono tabular">{formatMoney(expectedFor(mk), currency)}</span>
                 </div>
               ))}
@@ -153,8 +162,9 @@ export function NewContributionDialog({
 export type RowChange = { monthKey: string; before: number; after: number };
 
 export function ContributionRecapDialog({
-  memberName, changes, expectedFor, currency, busy, onClose, onConfirm,
+  memberName, changes, labels, expectedFor, currency, busy, onClose, onConfirm,
 }: {
+  labels: PeriodLabels;
   memberName: string;
   changes: RowChange[];
   expectedFor: (monthKey: string) => number;
@@ -177,7 +187,7 @@ export function ContributionRecapDialog({
             const over = c.after > expectedFor(c.monthKey);
             return (
               <div key={c.monthKey} className="flex items-center justify-between px-3 py-2">
-                <span className="text-muted-foreground">{formatMonthLong(c.monthKey)}</span>
+                <span className="text-muted-foreground">{labels.long(c.monthKey)}</span>
                 <span className={cn("font-mono tabular", over && "text-info font-semibold")}>
                   {formatMoney(c.before, currency)} → {formatMoney(c.after, currency)}
                 </span>
@@ -198,7 +208,7 @@ export function ContributionRecapDialog({
               <p className="font-medium text-info">Dépassement du tarif mensuel</p>
               {overChanges.map((c) => (
                 <p key={c.monthKey} className="text-muted-foreground mt-1">
-                  {formatMonthLong(c.monthKey)} : attendu {formatMoney(expectedFor(c.monthKey), currency)}, dépassement de {formatMoney(c.after - expectedFor(c.monthKey), currency)}.
+                  {labels.long(c.monthKey)} : attendu {formatMoney(expectedFor(c.monthKey), currency)}, dépassement de {formatMoney(c.after - expectedFor(c.monthKey), currency)}.
                 </p>
               ))}
             </div>
